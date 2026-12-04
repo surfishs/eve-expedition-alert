@@ -5,20 +5,22 @@ The format is based on Keep a Changelog and this project adheres to Semantic Ver
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-04
+## [1.0.1] - 2026-12-04
 
 ### Added
-- Multi-account monitoring: each account keeps its own log directory, channels, keywords and block words, and can be enabled independently.
-- Automatic discovery of the EVE `Chatlogs` directory, trying common locations first and then a bounded-depth disk search with file-header validation.
-- Log rotation following: re-checks the newest log file every 2 seconds so switching files does not lose messages.
-- Screening pipeline: blocked players (with `*` / `?` wildcards), whole-line block words, ignored channel pins and tutorial lines, then keyword matching.
-- Alert sound playback from `wav` or `mp3`, with preview, mute and system-sound fallback.
-- Bubble notifications: self-drawn popup, 8-second timeout, pause on hover, click to focus the main window.
-- Scan panel that enumerates characters × channels and adds the selected ones as accounts in bulk, backed by `.scan_cache.json`.
-- Candidate word manager for inserting saved terms while editing keywords.
-- System tray support through `pystray`, including a close-to-tray window mode.
-- Headless self-test via `--selftest`, writing results to `selftest.txt`.
-- One-command build script (`build.bat`) that packs a single-file executable and accepts a `PYTHON` override.
+- First-run onboarding: offers to auto-detect the log directory and, once it is set, scans the folder and lists the characters found in it.
+- Single-instance behaviour: launching the executable again brings the existing window to the front instead of starting a second copy.
+- The main window remembers its size and position between runs, and re-centres itself when the remembered position is off-screen.
+- An inline folder button in the log-directory field opens that folder in Explorer, and is disabled while the path is not a valid folder.
 
-[Unreleased]: https://github.com/surfishs/eve-expedition-alert/compare/v1.0.0...HEAD
+### Changed
+- Closing the window quits the application by default; keeping it in the tray is now opt-in through the `关闭窗口时直接退出（不驻留托盘）` checkbox.
+- Bubble notifications are enabled by default.
+- Log-directory controls relabelled for clarity: `浏览…`, `自动查找`, `扫描…`, each with a tooltip.
+- All dialogs now open centred instead of at the screen's top-left corner.
+- `build.bat` no longer overwrites an existing `dist\config.json` when rebuilding.
+- Documentation restructured: `README.md` is now the complete guide, and `使用说明.md` a short quickstart shipped in the release package.
+
+[Unreleased]: https://github.com/surfishs/eve-expedition-alert/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/surfishs/eve-expedition-alert/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/surfishs/eve-expedition-alert/commits/v1.0.0
