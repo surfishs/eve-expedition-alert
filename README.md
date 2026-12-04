@@ -233,4 +233,5 @@ eve-expedition-alert\
 ## 相关文档
 
 - [使用说明.md](使用说明.md) —— 功能细节、筛选逻辑、界面操作与配置说明
+- [CHANGELOG.md](CHANGELOG.md) —— 版本变更记录
 - [requirements.txt](requirements.txt) —— 依赖清单
