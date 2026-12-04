@@ -400,3 +400,8 @@ eve-expedition-alert\
 - [使用说明.md](使用说明.md) —— 随发布包分发的快速上手（精简版）
 - [CHANGELOG.md](CHANGELOG.md) —— 版本变更记录
 - [requirements.txt](requirements.txt) —— 依赖清单
+
+## 致敬
+
+感谢 **诗衍**。这个项目起源于她的《远征自动提示工具》：「盯聊天日志、命中就提醒」这件事最初由她做成。
+本项目代码为独立重写，思路和出发点归她。
