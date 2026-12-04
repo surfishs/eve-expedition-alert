@@ -187,25 +187,7 @@ exe 自身的图标在构建时由 `--icon` 写入；`icons\` 下的原件只在
 
 ## 界面截图
 
-主界面：
-
-![主界面](docs/preview/界面预览.png)
-
-扫描面板 —— 列出日志目录里的角色与频道，勾选后批量加入为账号：
-
-![扫描面板](docs/preview/扫描面板预览.png)
-
-编辑账号配置：
-
-![编辑面板](docs/preview/编辑面板预览.png)
-
-鼠标悬停提示：
-
-![悬停提示](docs/preview/悬停提示预览.png)
-
-图标（矢量重绘，多尺寸，透明背景）：
-
-![图标](docs/preview/图标矢量预览.png)
+> 截图已过时，先留空，更新后补充。
 
 ## 目录结构
 
@@ -217,9 +199,9 @@ eve-expedition-alert\
 ├── config.example.json     ← 默认配置模板
 ├── 提醒音.wav              ← 默认提示音
 ├── icons\                  ← 构建用图标原件
-├── docs\preview\           ← 界面截图
 ├── 使用说明.md             ← 完整使用说明
 ├── README.md               ← 本文件
+├── CHANGELOG.md            ← 版本变更记录
 ├── LICENSE
 ├── .gitignore
 ├── .gitattributes
