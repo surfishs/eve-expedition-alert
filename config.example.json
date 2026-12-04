@@ -29,7 +29,7 @@
   },
   "window": {
     "geometry": "820x620",
-    "close_to_tray": true,
+    "close_to_tray": false,
     "onboarded": false
   }
 }

@@ -1502,7 +1502,7 @@ DEFAULT_CONFIG = {
     'alert': {},
     'tail': {'poll_interval': POLL_INTERVAL, 'rotate_check_seconds': ROTATE_CHECK,
              'replay_lines': 30},
-    'window': {'geometry': '820x620', 'close_to_tray': True, 'onboarded': False},
+    'window': {'geometry': '820x620', 'close_to_tray': False, 'onboarded': False},
 }
 
 
@@ -2402,13 +2402,30 @@ def secondary_button(parent, text, command, width=8):
     return tk.Button(parent, text=text, command=command, width=width, **SECOND_BTN)
 
 
+def center_window(win, parent=None, width=None, height=None):
+    """把窗口摆到中间：有可见的父窗口就相对父窗口居中，否则相对屏幕居中。"""
+    try:
+        win.update_idletasks()
+        w = int(width or win.winfo_width())
+        h = int(height or win.winfo_height())
+        if parent is not None and parent.winfo_viewable():
+            x = parent.winfo_rootx() + (parent.winfo_width() - w) // 2
+            y = parent.winfo_rooty() + (parent.winfo_height() - h) // 2
+        else:
+            x = (win.winfo_screenwidth() - w) // 2
+            y = (win.winfo_screenheight() - h) // 2
+        win.geometry('%dx%d+%d+%d' % (w, h, max(0, x), max(0, y)))
+    except Exception:
+        pass                                          # 居中失败不影响功能
+
+
 class CandidateManager(tk.Toplevel):
     """维护候选词表（分组：组名 + 组内衍生写法），保存到 程序目录/候选词.json。"""
 
     def __init__(self, parent, on_saved=None):
         super().__init__(parent)
         self.title('常用候选词')
-        self.geometry('620x460')
+        center_window(self, parent, 620, 460)
         self.minsize(520, 380)
         self.transient(parent)
         self.on_saved = on_saved
@@ -2498,7 +2515,7 @@ class CandidateManager(tk.Toplevel):
     def _edit_dialog(self, idx):
         win = tk.Toplevel(self)
         win.title('编辑组' if idx is not None else '新增组')
-        win.geometry('480x320')
+        center_window(win, self, 480, 320)
         win.transient(self)
         # 底部按钮先占位，避免被下面的文本框挤掉
         bar = tk.Frame(win)
@@ -2589,7 +2606,7 @@ class ListEditor(tk.Toplevel):
         self._chips = chips or []          # [(组名, [词...]), ...]
         self._on_edit_chips = on_edit_chips
         self.title(title)
-        self.geometry('560x420')
+        center_window(self, parent, 560, 420)
         self.minsize(420, 300)
         self.transient(parent)
 
@@ -2780,7 +2797,7 @@ class ScanDialog(tk.Toplevel):
         self.done = 0
 
         self.title('扫描到的角色与频道')
-        self.geometry('900x600')
+        center_window(self, app.master, 900, 600)
         self.minsize(760, 470)
         self.transient(app.master)
         self._build()
@@ -3248,7 +3265,23 @@ class App:
         else:
             self.migrated_default_sound = False
         self.master.title(APP_TITLE)
-        self.master.geometry(self.cfg.get('window', {}).get('geometry', '820x620'))
+        _geom = (self.cfg.get('window', {}) or {}).get('geometry') or '820x620'
+        self.master.geometry(_geom)
+        try:
+            _pos = _geom.split('+')
+            _w, _h = (int(v) for v in _pos[0].split('x')[:2])
+        except Exception:
+            _pos, _w, _h = [], 820, 620
+        _need_center = len(_pos) < 3
+        if not _need_center:                          # 记下的坐标可能来自已拔掉的显示器
+            try:
+                _x, _y = int(_pos[1]), int(_pos[2])
+                _sw, _sh = self.master.winfo_screenwidth(), self.master.winfo_screenheight()
+                _need_center = (_x < 0 or _y < 0 or _x > _sw - 160 or _y > _sh - 120)
+            except Exception:
+                _need_center = True
+        if _need_center:
+            center_window(self.master, None, _w, _h)
         self.master.minsize(780, 560)
         self.master.protocol('WM_DELETE_WINDOW', self.hide_window)
 
@@ -3445,12 +3478,13 @@ class App:
         opts2 = tk.Frame(right)
         opts2.pack(fill=tk.X)
         self.close_exit_var = tk.BooleanVar(
-            value=not bool((self.cfg.get('window') or {}).get('close_to_tray', True)))
+            value=not bool((self.cfg.get('window') or {}).get('close_to_tray', False)))
         chk_close = tk.Checkbutton(opts2, text='关闭窗口时直接退出（不驻留托盘）',
                                    variable=self.close_exit_var)
         chk_close.pack(side=tk.LEFT)
         self.tip_close = Tooltip(
-            chk_close, '不勾：点 × 只收进托盘，声音/监控继续跑，托盘菜单里可「退出」\n'
+            chk_close, '第一次点 × 会问一次，选择后记住\n'
+                       '不勾：点 × 只收进托盘，声音/监控继续跑，托盘菜单里可「退出」\n'
                        '勾上：点 × 直接退出程序')
 
         # 控制条
@@ -3552,7 +3586,7 @@ class App:
         self.bubble_var.set(bool(self.cfg['notify'].get('bubble', False)))
         try:
             self.close_exit_var.set(
-                not bool((self.cfg.get('window') or {}).get('close_to_tray', True)))
+                not bool((self.cfg.get('window') or {}).get('close_to_tray', False)))
         except (AttributeError, tk.TclError):
             pass
         self._loading = False
@@ -3697,8 +3731,7 @@ class App:
 
         win = tk.Toplevel(self.master)
         win.title('自动搜索')
-        win.geometry('300x110+%d+%d' % (self.master.winfo_rootx() + 120,
-                                        self.master.winfo_rooty() + 120))
+        center_window(win, self.master, 300, 110)
         win.transient(self.master)
         win.resizable(False, False)
         tk.Label(win, text='正在搜索 EVE 的日志目录…', anchor='w').pack(fill=tk.X, padx=14, pady=(16, 6))
@@ -3746,7 +3779,7 @@ class App:
         # 多个候选：让用户挑
         win = tk.Toplevel(self.master)
         win.title('找到多个日志目录')
-        win.geometry('620x300')
+        center_window(win, self.master, 620, 300)
         win.transient(self.master)
         tk.Label(win, text='选中一个作为该账号的日志目录：', anchor='w').pack(
             fill=tk.X, padx=12, pady=(12, 6))
@@ -3815,7 +3848,7 @@ class App:
 
         prog = tk.Toplevel(self.master)
         prog.title('扫描角色')
-        prog.geometry('320x120')
+        center_window(prog, self.master, 320, 120)
         prog.transient(self.master)
         prog.resizable(False, False)
         tk.Label(prog, text='正在扫描日志里的角色…', anchor='w').pack(
@@ -3858,7 +3891,7 @@ class App:
     def _onboard_pick_character(self, names):
         win = tk.Toplevel(self.master)
         win.title('选择角色')
-        win.geometry('380x320')
+        center_window(win, self.master, 380, 320)
         win.transient(self.master)
         tk.Label(win, text='这个目录里出现过这些角色，选中一个填入「角色」：',
                  anchor='w', justify='left').pack(fill=tk.X, padx=12, pady=(12, 6))
@@ -3940,20 +3973,42 @@ class App:
         self.text_area.see(tk.END)
         self.text_area.config(state=tk.DISABLED)
 
+    def _remember_geometry(self):
+        """记住主窗口的位置和大小，下次启动原位恢复。"""
+        try:
+            if self.master.state() == 'normal':
+                self.cfg.setdefault('window', {})['geometry'] = self.master.winfo_geometry()
+        except Exception:
+            pass
+
     def hide_window(self):
-        """点窗口 × 时的行为：默认收进托盘，勾了「直接退出」就真退出。"""
+        """点窗口 × 时：按界面上的「关闭窗口时直接退出」设置执行。"""
         self.mark_dirty()
+        self._remember_geometry()
         self._save()
         if self.close_exit_var.get() or self.tray_icon is None:
             self.quit_app()
             return
         self.master.withdraw()
 
+    def show_from_second_launch(self):
+        """又点了一次 exe：把已经开着的窗口叫回前台，而不是再开一个。"""
+        try:
+            self.master.deiconify()
+            self.master.lift()
+            self.master.focus_force()
+            self.master.attributes('-topmost', True)
+            self.master.after(300, lambda: self.master.attributes('-topmost', False))
+            self.append('已经有实例在运行，已切回本窗口', 'sys')
+        except Exception:
+            pass
+
     def on_restore(self, icon=None, item=None):
         self.master.after(0, self.master.deiconify)
 
     def quit_app(self, icon=None, item=None):
         self.mark_dirty()
+        self._remember_geometry()
         self._save()
         self._close_toasts()
         self.stop_monitor()
@@ -3996,6 +4051,8 @@ class App:
                     self._refresh_status()
                 elif kind == 'status':
                     self.append(payload, 'sys')
+                elif kind == 'show':
+                    self.show_from_second_launch()
         except queue.Empty:
             pass
         self._pump_id = self.master.after(100, self._pump)
@@ -4706,14 +4763,68 @@ def apply_window_icon(root):
         _ICON_ERRORS.append('iconphoto(data): %r' % (exc,))
 
 
+# ---------------------------------------------------------- 单实例 ----
+INSTANCE_MUTEX = 'Local\\eve-expedition-alert-instance'
+INSTANCE_EVENT = 'Local\\eve-expedition-alert-show'
+_instance_mutex = None
+_instance_event = None
+
+
+def _acquire_single_instance():
+    """抢单实例锁：抢到返回 True；已有实例在跑就通知它弹出来并返回 False。"""
+    global _instance_mutex, _instance_event
+    try:
+        import ctypes
+        k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+        handle = k32.CreateMutexW(None, True, INSTANCE_MUTEX)
+        if not handle:
+            return True                      # 加锁失败时宁可正常启动，也不能打不开
+        if ctypes.get_last_error() == 183:   # ERROR_ALREADY_EXISTS：已有实例
+            k32.CloseHandle(handle)
+            try:
+                event = k32.OpenEventW(0x0002, False, INSTANCE_EVENT)   # EVENT_MODIFY_STATE
+                if event:
+                    k32.SetEvent(event)
+                    k32.CloseHandle(event)
+            except Exception:
+                pass
+            return False
+        _instance_mutex = handle
+        _instance_event = k32.CreateEventW(None, False, False, INSTANCE_EVENT)
+        return True
+    except Exception:
+        return True
+
+
+def _watch_show_requests(app):
+    """后台等别的实例发来的「把窗口叫出来」请求，交给主线程处理。"""
+    if _instance_event is None:
+        return
+
+    def worker():
+        try:
+            import ctypes
+            k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+            while True:
+                if k32.WaitForSingleObject(_instance_event, 0xFFFFFFFF) == 0:   # INFINITE
+                    app.events.put(('show', None))
+        except Exception:
+            pass
+
+    threading.Thread(target=worker, daemon=True).start()
+
+
 def main():
     if '--selftest' in sys.argv[1:]:
         sys.exit(run_selftest())
+    if not _acquire_single_instance():
+        return                               # 已有实例在跑：已让它现身，本进程退出
 
     root = tk.Tk()
     root.update_idletasks()
     apply_window_icon(root)
-    App(root)
+    app = App(root)
+    _watch_show_requests(app)
     root.mainloop()
 
 
