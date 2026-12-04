@@ -1498,7 +1498,7 @@ DEFAULT_CONFIG = {
     'version': 2,
     'profiles': [dict(DEFAULT_PROFILE)],
     'sound': {'file': DEFAULT_SOUND, 'mute': False},
-    'notify': {'bubble': False, 'seconds': 8, 'max_stack': 3},
+    'notify': {'bubble': True, 'seconds': 8, 'max_stack': 3},
     'alert': {},
     'tail': {'poll_interval': POLL_INTERVAL, 'rotate_check_seconds': ROTATE_CHECK,
              'replay_lines': 30},
@@ -3379,11 +3379,25 @@ class App:
                                'EVE 的聊天日志目录，一般是\n'
                                'Documents\\EVE\\logs\\Chatlogs')
         self.dir_var = tk.StringVar()
-        tk.Entry(grid, textvariable=self.dir_var).grid(row=1, column=1, sticky='ew', padx=5)
-        tk.Button(grid, text='浏览', width=5, command=self.browse_dir).grid(row=1, column=2)
-        tk.Button(grid, text='打开', width=5, command=self.open_dir).grid(row=1, column=3, padx=(2, 0))
-        self.btn_auto = tk.Button(grid, text='自动', width=5, command=self.auto_find_dir)
-        self.btn_auto.grid(row=1, column=4, padx=(2, 0))
+        dir_box = tk.Frame(grid, relief=tk.SUNKEN, bd=1, bg='white')
+        dir_box.grid(row=1, column=1, sticky='ew', padx=5)
+        self.dir_entry = tk.Entry(dir_box, textvariable=self.dir_var,
+                                  relief=tk.FLAT, bd=0, bg='white')
+        self.dir_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(3, 0), pady=1)
+        self.btn_open_dir = tk.Button(dir_box, text='📂', width=2, relief=tk.FLAT, bd=0,
+                                      bg='white', activebackground='#e8f0fe',
+                                      command=self.open_dir)
+        self.btn_open_dir.pack(side=tk.RIGHT, padx=(2, 2), pady=1)
+        self.tip_open = Tooltip(self.btn_open_dir,
+                                '在资源管理器中打开这个日志目录')
+
+        self.btn_browse = tk.Button(grid, text='浏览…', width=6, command=self.browse_dir)
+        self.btn_browse.grid(row=1, column=2)
+        self.tip_browse = Tooltip(self.btn_browse,
+                                  '选择日志目录（会改掉当前账号的日志目录）')
+
+        self.btn_auto = tk.Button(grid, text='自动查找', width=9, command=self.auto_find_dir)
+        self.btn_auto.grid(row=1, column=3, padx=(2, 0))
         self.tip_auto = Tooltip(self.btn_auto,
                                 '自动搜索 EVE 的 Chatlogs 目录\n'
                                 '先看常见位置，再在磁盘上有限深度找（最多 6 秒）')
@@ -3392,7 +3406,7 @@ class App:
         lbl_char.grid(row=2, column=0, sticky='e', pady=3)
         self.char_var = tk.StringVar()
         tk.Entry(grid, textvariable=self.char_var).grid(row=2, column=1, sticky='ew', padx=5)
-        tk.Button(grid, text='扫描', width=5, command=self.scan_and_add).grid(row=2, column=2)
+        tk.Button(grid, text='扫描…', width=6, command=self.scan_and_add).grid(row=2, column=2)
         self.tip_char = Tooltip(lbl_char,
                                 '日志开头的 Listener（角色名，可带空格）\n'
                                 '留空 = 任何角色写的文件都算；也可以写 前缀* 一次覆盖同前缀的多个角色')
@@ -3513,8 +3527,10 @@ class App:
                     self.kw_var, self.block_var, self.block_players_var,
                     self.enabled_var):
             var.trace_add('write', lambda *_: self.mark_dirty())
+        self.dir_var.trace_add('write', lambda *_: self._refresh_open_dir_state())
         for var in (self.sound_var, self.bubble_var, self.mute_var, self.close_exit_var):
             var.trace_add('write', lambda *_: self.mark_dirty())
+        self._refresh_open_dir_state()
 
     # ------------------------------------------------- 账号列表 ↔ 表单 --
     def _profile(self):
@@ -3583,7 +3599,7 @@ class App:
         self.block_players_var.set(prof.get('block_players', ''))
         self.sound_var.set(self.cfg['sound'].get('file', DEFAULT_SOUND))
         self.mute_var.set(bool(self.cfg['sound'].get('mute', False)))
-        self.bubble_var.set(bool(self.cfg['notify'].get('bubble', False)))
+        self.bubble_var.set(bool(self.cfg['notify'].get('bubble', True)))
         try:
             self.close_exit_var.set(
                 not bool((self.cfg.get('window') or {}).get('close_to_tray', False)))
@@ -3758,7 +3774,7 @@ class App:
             bar.stop()
             win.destroy()
             self._auto_busy = False
-            self.btn_auto.config(state=tk.NORMAL, text='自动')
+            self.btn_auto.config(state=tk.NORMAL, text='自动查找')
             self._apply_auto_result(state['result'])
 
         win.after(120, poll)
@@ -3923,6 +3939,14 @@ class App:
         try:
             self.cfg.setdefault('window', {})['onboarded'] = True
             self._save()
+        except Exception:
+            pass
+
+    def _refresh_open_dir_state(self):
+        """日志目录无效时把「打开目录」置灰，省得点了才报错。"""
+        try:
+            ok = os.path.isdir(self.dir_var.get().strip())
+            self.btn_open_dir.config(state=tk.NORMAL if ok else tk.DISABLED)
         except Exception:
             pass
 
@@ -4577,7 +4601,7 @@ def selftest() -> list:
                     and prof['keywords'] == '6-10' and prof['block_words'] == '5-10',
                     f'{prof}')
         ok &= check('迁移留备份', os.path.exists(legacy + '.bak'))
-        ok &= check('新键有默认值', cfg['notify']['bubble'] is False
+        ok &= check('新键有默认值', cfg['notify']['bubble'] is True
                     and DEFAULT_PROFILE.get('block_players') == ''
                     and '收' in DEFAULT_PROFILE.get('block_words', ''))
 

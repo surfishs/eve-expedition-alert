@@ -17,7 +17,7 @@
     "mute": false
   },
   "notify": {
-    "bubble": false,
+    "bubble": true,
     "seconds": 8,
     "max_stack": 3
   },
