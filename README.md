@@ -28,13 +28,21 @@
 
 ## 安装与依赖
 
+### 用发布包：不需要安装任何东西
+
+下载 Releases 里的压缩包，解压后双击 `远征提示器.exe` 就能用。exe 里已经把 Python 运行时和全部依赖
+（`tkinter`、`pillow`、`pystray`、`playsound`）一起打包进去，所以**不需要安装 Python、pip 或任何第三方包**，
+托盘、mp3 提示音、窗口图标这些功能都是完整的。程序不联网，也不需要数据库。
+
+**只有**从源码运行或自己构建 exe 时，才需要准备下面这些。
+
+### 从源码运行 / 自行构建
+
 **平台**：Windows 10 / 11。程序用到 `winsound` 与 Win32 图标接口（`user32`、`MessageBeep`），没有跨平台实现。
 目前只在 **Windows 10 22H2（build 19045）** 上实测过，Windows 11 未验证。
 
-**运行环境**：Python 3.10+。源码模式已在 3.10.6 与 3.15.2 上跑通；发布用的 exe 由
-Python 3.10.6 + PyInstaller 6.22.3 打包，**最终用户不需要安装 Python**。
-
-程序不联网，也不需要数据库或额外的运行库。
+**运行环境**：Python 3.10+。源码模式已在 3.10.6 与 3.15.2 上跑通；构建用的是
+Python 3.10.6 + PyInstaller 6.22.3。
 
 依赖清单在 [requirements.txt](requirements.txt)：
 
@@ -42,7 +50,7 @@ Python 3.10.6 + PyInstaller 6.22.3 打包，**最终用户不需要安装 Python
 pip install -r requirements.txt
 ```
 
-| 依赖 | 作用 | 缺失时 |
+| 依赖 | 作用 | 缺失时（只影响源码模式） |
 |---|---|---|
 | `pillow` | 图标与托盘的缩放、合成 | 托盘不可用，图标相关自检项会失败 |
 | `pystray` | 系统托盘图标 | 只能当普通窗口用 |
