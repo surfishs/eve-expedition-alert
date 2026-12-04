@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "profiles": [
+    {
+      "name": "",
+      "enabled": true,
+      "log_dir": "",
+      "character": "",
+      "channels": "",
+      "keywords": "",
+      "block_words": "收,收购,求购,WTB,buy",
+      "block_players": ""
+    }
+  ],
+  "sound": {
+    "file": "提醒音.wav",
+    "mute": false
+  },
+  "notify": {
+    "bubble": false,
+    "seconds": 8,
+    "max_stack": 3
+  },
+  "alert": {},
+  "tail": {
+    "poll_interval": 0.4,
+    "rotate_check_seconds": 2.0,
+    "replay_lines": 30
+  },
+  "window": {
+    "geometry": "820x620",
+    "close_to_tray": true
+  }
+}

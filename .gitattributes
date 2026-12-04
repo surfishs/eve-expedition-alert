@@ -1,0 +1,13 @@
+# 统一换行符处理，避免 Windows/Linux 之间来回改行尾
+* text=auto
+*.py   text
+*.md   text
+*.json text
+*.bat  text eol=crlf
+
+# 二进制资源
+*.png  binary
+*.ico  binary
+*.wav  binary
+*.mp3  binary
+*.exe  binary

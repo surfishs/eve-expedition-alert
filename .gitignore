@@ -1,0 +1,25 @@
+# ---- 本机运行时数据（含个人路径、角色名，绝不提交）----
+config.json
+config.json.bak
+候选词.json
+.scan_cache.json
+selftest.txt
+
+# ---- 构建产物（由 build.bat 生成，随时可重建）----
+build/
+dist/
+*.spec
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# ---- 编辑器 / 系统 ----
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store
