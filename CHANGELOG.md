@@ -18,10 +18,7 @@ The format is based on Keep a Changelog and this project adheres to Semantic Ver
 - Candidate word manager for inserting saved terms while editing keywords.
 - System tray support through `pystray`, including a close-to-tray window mode.
 - Headless self-test via `--selftest`, writing results to `selftest.txt`.
-
-### Changed
-- `build.bat` selects an interpreter automatically and accepts a `PYTHON` override instead of relying on whatever `python` resolves to on `PATH`.
-- `README.md` and `使用说明.md` aligned with the current config schema: dropped the removed quiet-words stage and the inert `alert` keys.
+- One-command build script (`build.bat`) that packs a single-file executable and accepts a `PYTHON` override.
 
 [Unreleased]: https://github.com/surfishs/eve-expedition-alert/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/surfishs/eve-expedition-alert/commits/v1.0.0
