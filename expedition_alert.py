@@ -1502,7 +1502,7 @@ DEFAULT_CONFIG = {
     'alert': {},
     'tail': {'poll_interval': POLL_INTERVAL, 'rotate_check_seconds': ROTATE_CHECK,
              'replay_lines': 30},
-    'window': {'geometry': '820x620', 'close_to_tray': True},
+    'window': {'geometry': '820x620', 'close_to_tray': True, 'onboarded': False},
 }
 
 
@@ -1973,6 +1973,17 @@ def find_eve_chatlogs(timeout: float = 6.0, search_roots=None):
 def scan_characters(log_dir: str):
     """兼容旧调用：{(角色, 频道): 文件数}。"""
     return {k: v['count'] for k, v in scan_characters_detailed(log_dir).items()}
+
+
+def unique_listeners(log_dir: str, recent_days: int = 0):
+    """目录里出现过的角色名（去重、排序），供首次引导的选择列表使用。"""
+    try:
+        combos = scan_characters_detailed(log_dir, recent_days=recent_days)
+    except Exception:
+        return []
+    names = {str(name) for (name, _channel) in combos if name}
+    names.discard('(未标注角色)')
+    return sorted(names)
 
 
 class LogTailer:
@@ -3257,6 +3268,8 @@ class App:
         self._select_profile(0)
         self.setup_tray()
         self._pump_id = self.master.after(100, self._pump)
+        self._onboarding = False
+        self.master.after(450, self._maybe_onboard)
         if self.migrated:
             self.append(f'已把旧配置升级为多账号格式，原文件备份在 {CONFIG_FILE}.bak', 'sys')
 
@@ -3673,6 +3686,7 @@ class App:
         folder = filedialog.askdirectory(initialdir=self.dir_var.get() or None)
         if folder:
             self.dir_var.set(folder.replace('/', '\\'))
+        self._onboard_after_dir()
 
     def auto_find_dir(self):
         """自动搜索 EVE 的 Chatlogs 目录（后台线程 + 简单等待框）。"""
@@ -3722,10 +3736,12 @@ class App:
                                 '没在常见位置找到 EVE 的 Chatlogs 目录。\n'
                                 '可以点「浏览」手动选到类似\n'
                                 '…\\Documents\\EVE\\logs\\Chatlogs')
+            self._onboard_after_dir()
             return
         if len(found) == 1:
             self.dir_var.set(found[0].replace('/', '\\'))
             self.append('自动找到日志目录：%s' % found[0], 'sys')
+            self._onboard_after_dir()
             return
         # 多个候选：让用户挑
         win = tk.Toplevel(self.master)
@@ -3747,11 +3763,135 @@ class App:
             self.dir_var.set(found[sel[0]].replace('/', '\\'))
             self.append('自动找到日志目录：%s' % found[sel[0]], 'sys')
             win.destroy()
+            self._onboard_after_dir()
 
         bar = tk.Frame(win)
         bar.pack(fill=tk.X, padx=12, pady=10)
         tk.Button(bar, text='使用这个', command=use_selected).pack(side=tk.LEFT)
         tk.Button(bar, text='取消', command=win.destroy).pack(side=tk.RIGHT)
+
+    # -------------------------------------------------------- 首次引导 --
+    def _maybe_onboard(self):
+        """首次使用引导：还没设日志目录时，主动问要不要搜一下。"""
+        try:
+            window = self.cfg.setdefault('window', {})
+            if window.get('onboarded') or self.monitoring:
+                return
+            if self.dir_var.get().strip():
+                self._onboard_after_dir()
+                return
+            answer = messagebox.askyesnocancel(
+                '首次使用',
+                '还没有设置 EVE 的日志目录。\n\n'
+                '要现在自动搜索吗？\n'
+                '选「否」可以手动指定。',
+                parent=self.master)
+            if answer is None:                 # 取消：以后不再自动提示
+                self._finish_onboard()
+                return
+            self._onboarding = True
+            if answer:
+                self.auto_find_dir()           # 搜完在 _apply_auto_result 里接着走
+            else:
+                self.browse_dir()              # 选完在 browse_dir 里接着走
+        except Exception:
+            self._finish_onboard()
+
+    def _onboard_after_dir(self):
+        """引导第二步：日志目录就位后，问要不要顺手把角色也选上。"""
+        if not getattr(self, '_onboarding', False):
+            return
+        log_dir = self.dir_var.get().strip()
+        if not log_dir or not os.path.isdir(log_dir) or self.char_var.get().strip():
+            self._finish_onboard()
+            return
+        if not messagebox.askyesno(
+                '首次使用',
+                '要扫描这个目录里有哪些角色吗？\n\n'
+                '（「角色」留空表示不按角色区分）',
+                parent=self.master):
+            self._finish_onboard()
+            return
+
+        prog = tk.Toplevel(self.master)
+        prog.title('扫描角色')
+        prog.geometry('320x120')
+        prog.transient(self.master)
+        prog.resizable(False, False)
+        tk.Label(prog, text='正在扫描日志里的角色…', anchor='w').pack(
+            fill=tk.X, padx=14, pady=(16, 6))
+        bar = ttk.Progressbar(prog, mode='indeterminate', length=260)
+        bar.pack(padx=14, pady=4)
+        bar.start(12)
+        state = {'done': False, 'names': []}
+
+        def worker():
+            try:
+                state['names'] = unique_listeners(log_dir)
+            except Exception:
+                state['names'] = []
+            finally:
+                state['done'] = True
+
+        threading.Thread(target=worker, daemon=True).start()
+
+        def poll():
+            if not state['done']:
+                prog.after(120, poll)
+                return
+            bar.stop()
+            prog.destroy()
+            names = state['names']
+            if len(names) == 1:
+                self.char_var.set(names[0])
+                self.mark_dirty()
+                self.append('已把角色设为：%s' % names[0], 'sys')
+            elif names:
+                self._onboard_pick_character(names)
+            else:
+                messagebox.showinfo('扫描结果', '这个目录里没找到角色信息。',
+                                    parent=self.master)
+            self._finish_onboard()
+
+        prog.after(120, poll)
+
+    def _onboard_pick_character(self, names):
+        win = tk.Toplevel(self.master)
+        win.title('选择角色')
+        win.geometry('380x320')
+        win.transient(self.master)
+        tk.Label(win, text='这个目录里出现过这些角色，选中一个填入「角色」：',
+                 anchor='w', justify='left').pack(fill=tk.X, padx=12, pady=(12, 6))
+        listbox = tk.Listbox(win, activestyle='dotbox')
+        listbox.pack(fill=tk.BOTH, expand=True, padx=12)
+        for name in names:
+            listbox.insert(tk.END, name)
+        listbox.selection_set(0)
+
+        def use_selected(event=None):
+            sel = listbox.curselection()
+            if not sel:
+                return
+            self.char_var.set(names[sel[0]])
+            self.mark_dirty()
+            self.append('已把角色设为：%s' % names[sel[0]], 'sys')
+            win.destroy()
+
+        bar = tk.Frame(win)
+        bar.pack(fill=tk.X, padx=12, pady=10)
+        tk.Button(bar, text='使用这个', command=use_selected).pack(side=tk.LEFT)
+        tk.Button(bar, text='不设置角色', command=win.destroy).pack(side=tk.RIGHT)
+        listbox.bind('<Double-Button-1>', use_selected)
+        win.wait_window()
+
+    def _finish_onboard(self):
+        """引导结束：记住以后别再自动弹。"""
+        self._onboarding = False
+        try:
+            self.cfg.setdefault('window', {})['onboarded'] = True
+            self._save()
+        except Exception:
+            pass
 
     def open_dir(self):
         path = self.dir_var.get().strip()
@@ -4345,6 +4485,8 @@ def selftest() -> list:
         ok &= check('扫描出角色×频道',
                     ('Test Pilot', 'WC Escalation') in combos and ('Echo', 'WC Escalation') in combos,
                     str(combos))
+        ok &= check('首次引导列出角色名', unique_listeners(sub) == ['Echo', 'Test Pilot'],
+                    str(unique_listeners(sub)))
 
         # 13) 角色名带空格：Echo Gun / Echo Fan 是两个角色，不能被合并
         mk = os.path.join(sub, 'multi')

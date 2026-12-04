@@ -48,13 +48,19 @@ echo.
 echo === 拷贝外部资源到 dist ===
 copy /y "提醒音.wav" dist\ >nul
 if errorlevel 1 goto :copyfail
+rem 已有 dist\config.json 时绝不覆盖：那是本机真实配置（含日志目录、频道、关键词）
+if exist "dist\config.json" (
+  echo   已存在 dist\config.json，保留现有配置不覆盖
+  goto :cfgok
+)
 if exist "config.json" (
   copy /y "config.json" dist\ >nul
-) else (
-  echo   未找到 config.json，改用 config.example.json 作为初始配置
-  copy /y "config.example.json" dist\config.json >nul
-  if errorlevel 1 goto :copyfail
+  goto :cfgok
 )
+echo   未找到 config.json，改用 config.example.json 作为初始配置
+copy /y "config.example.json" dist\config.json >nul
+if errorlevel 1 goto :copyfail
+:cfgok
 
 echo 完成：dist\远征提示器.exe
 echo 提示：图标已 base64 内嵌进代码，dist 目录无需额外图标文件
