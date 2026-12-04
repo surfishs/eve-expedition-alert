@@ -14,7 +14,23 @@ if not exist "提醒音.wav" (
   exit /b 1
 )
 
-python -m PyInstaller --noconfirm --clean --onefile --noconsole ^
+rem ---- 挑一个装了 PyInstaller 的解释器 ----
+rem PATH 上的 python 未必是它。可用环境变量覆盖，例如：set PYTHON=py -3.10
+if not defined PYTHON set "PYTHON=python"
+set "PY=%PYTHON%"
+%PY% -c "import PyInstaller" >nul 2>&1
+if errorlevel 1 if /i "%PYTHON%"=="python" set "PY=py -3.10"
+%PY% -c "import PyInstaller" >nul 2>&1
+if errorlevel 1 (
+  echo 没有找到可用的 PyInstaller。
+  echo 请先执行：pip install -r requirements.txt
+  echo 或用 set PYTHON=python完整路径 指定一个已装 PyInstaller 的解释器
+  pause
+  exit /b 1
+)
+echo 使用解释器：%PY%
+
+%PY% -m PyInstaller --noconfirm --clean --onefile --noconsole ^
   --name 远征提示器 ^
   --icon "icons\提醒器图标.ico" ^
   --distpath dist --workpath build --specpath . ^
